@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>查核現場模擬 Audit Floor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work tool with a game's warmth: an audit engagement you run from the client's floor
+   IDEA an isometric diorama of the client's plant, cut away like a model, with the audit team walking between stations; the right side is the working-paper binder
+   PICTURE the live 3D floor: 會計師查核室、會議室、會計部、IT 機房、財務室、倉庫、出貨碼頭, people and a forklift moving, markers for open tasks
+   COLOUR white ground, ink #101418, warm yellow #ffd84a for the auditor (you) and the active task, slate for structure, red only for exceptions
+   TYPE Manrope + Noto Sans TC
+   LAYOUT laptop: top bar with phase stepper and meters, floor left, binder 440px right; phone: floor 46svh, binder below */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101418);--ink:light-dark(#101418,#eef1f4);--muted:light-dark(#5b6573,#9aa6b4);--line:light-dark(#e3e6ea,#28303a);--soft:light-dark(#f4f5f7,#171d24);--card:light-dark(#ffffff,#141a21);--y:#ffd84a;--y2:light-dark(#fff6cf,#3a3215);--slate:light-dark(#3c4a5c,#a9b7c8);--red:light-dark(#c8352b,#f07d73);--red2:light-dark(#fdecea,#3a1d1b);--ok:light-dark(#1d7a4c,#64c896);--ok2:light-dark(#e6f4ec,#16301f);--blue:light-dark(#2f5d8a,#8db6e0);--blue2:light-dark(#eaf0f7,#18263a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Manrope","Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+.app{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr)}
+.top{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--bg)}
+.brand b{display:block;font-size:20px;font-weight:800;letter-spacing:-.02em;line-height:1.1}
+.brand span{font-size:13px;color:var(--muted)}
+.steps{display:flex;gap:4px;flex-wrap:wrap}
+.steps div{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:4px 11px 4px 5px;font-size:13px;color:var(--muted);white-space:nowrap}
+.steps i{font-style:normal;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--soft);font-weight:800;font-size:12px}
+.steps .on{border-color:var(--ink);color:var(--ink)}.steps .on i{background:var(--y);color:#101418}
+.steps .ok i{background:var(--ink);color:var(--bg)}
+.meters{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.m{font-size:13px;color:var(--muted);min-width:96px}
+.m b{display:block;color:var(--ink);font-size:17px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.m .bar{height:5px;border-radius:3px;background:var(--line);margin-top:3px;overflow:hidden}.m .bar i{display:block;height:100%;background:var(--ink)}
+.m .bar i.over{background:var(--red)}
+.main{display:grid;grid-template-columns:minmax(0,1fr) 440px;min-height:0}
+.stage{position:relative;overflow:hidden;background:var(--soft);touch-action:none}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.lbls{position:absolute;inset:0;pointer-events:none}
+.mk{position:absolute;transform:translate(-50%,-100%);pointer-events:auto;border:0;background:var(--card);color:var(--ink);border-radius:10px;padding:5px 9px 5px 7px;font-size:13px;font-weight:700;box-shadow:0 2px 0 rgba(16,20,24,.18);display:flex;gap:6px;align-items:center;white-space:nowrap;min-height:32px}
+.mk:after{content:"";position:absolute;left:50%;bottom:-5px;margin-left:-5px;border:5px solid transparent;border-bottom:0;border-top-color:var(--card)}
+.mk em{font-style:normal;min-width:20px;height:20px;border-radius:10px;background:var(--y);color:#101418;display:grid;place-items:center;font-size:12px;padding:0 5px}
+.mk em.none{background:var(--soft);color:var(--muted)}
+.mk em.lock{background:var(--soft);color:var(--muted)}
+.mk.act{background:var(--ink);color:var(--bg)}.mk.act:after{border-top-color:var(--ink)}
+.tg{position:absolute;transform:translate(-50%,-100%);font-size:12px;font-weight:700;background:#101418;color:#fff;border-radius:6px;padding:2px 6px;white-space:nowrap}
+.tg.hot{background:var(--y);color:#101418}
+.hud{position:absolute;left:12px;bottom:12px;display:flex;gap:6px;flex-wrap:wrap}
+.hud button{width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-weight:800;font-size:18px}
+.hud button.w{width:auto;padding:0 12px;font-size:13px;font-weight:700}
+.hint{position:absolute;right:12px;bottom:12px;font-size:13px;color:var(--muted);background:var(--card);border-radius:8px;padding:4px 9px;max-width:60%}
+.loading{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:14px}
+.side{border-left:1px solid var(--line);display:grid;grid-template-rows:auto minmax(0,1fr);min-height:0;background:var(--bg)}
+.tabs{display:flex;border-bottom:1px solid var(--line)}
+.tabs button{flex:1;border:0;background:transparent;padding:11px 6px;font-size:14px;font-weight:700;color:var(--muted);border-bottom:3px solid transparent;min-height:44px}
+.tabs button.on{color:var(--ink);border-bottom-color:var(--y)}
+.pane{overflow:auto;padding:16px 16px 40px}
+h2{font-size:26px;line-height:1.1;letter-spacing:-.02em;margin:4px 0 6px;font-weight:800;text-wrap:balance}
+h3{font-size:16px;margin:18px 0 6px;font-weight:800}
+.wp{display:inline-flex;gap:6px;align-items:center;font-size:13px;color:var(--muted);font-weight:700}
+.wp b{background:var(--ink);color:var(--bg);border-radius:5px;padding:0 6px}
+.sm{font-size:14px}.mu{color:var(--muted)}
+p{margin:6px 0}
+.box{border:1px solid var(--line);border-radius:12px;padding:11px 12px;margin:10px 0;background:var(--card)}
+.say{background:var(--soft);border-radius:12px;padding:10px 12px;margin:10px 0;font-size:15px}
+.say b{display:block;font-size:13px;color:var(--muted)}
+.key{background:var(--y2);border-radius:12px;padding:10px 12px;margin:10px 0;font-size:14px}
+.key b.h{display:block;font-size:13px}
+.ext{display:inline-block;font-size:12px;font-weight:700;border-radius:5px;padding:0 6px;background:var(--blue2);color:var(--blue);margin-left:4px;vertical-align:middle}
+.q{margin:12px 0}
+.q>b{display:block;font-size:15px;margin-bottom:6px}
+.opts{display:grid;gap:6px}
+.opt{text-align:left;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:9px 11px;font-size:15px;min-height:44px}
+.opt.on{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.opt.ok{background:var(--ok2);border-color:var(--ok)}.opt.bad{background:var(--red2);border-color:var(--red)}
+.why{font-size:14px;margin-top:6px;padding-left:10px;border-left:3px solid var(--line);color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 12px;font-size:14px;min-height:38px}
+.chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip.ok{background:var(--ok);color:#fff;border-color:var(--ok)}.chip.bad{background:var(--red);color:#fff;border-color:var(--red)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:12px;color:var(--muted);font-weight:700}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.sel td{background:var(--y2)}
+tr.exc td{background:var(--red2)}
+.up{color:var(--red);font-weight:700}
+.btn{border:0;background:var(--ink);color:var(--bg);border-radius:10px;padding:10px 16px;font-weight:800;min-height:44px}
+.btn.y{background:var(--y);color:#101418}
+.btn.g{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0}
+.big{font-size:clamp(28px,4vw,40px);font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.05}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5em,1fr));gap:8px;margin:10px 0}
+.kpis div{background:var(--soft);border-radius:10px;padding:8px 10px;font-size:13px;color:var(--muted)}
+.kpis b{display:block;color:var(--ink);font-size:20px;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.kpis .hl{background:var(--y)}.kpis .hl,.kpis .hl b{color:#101418}
+input[type=range]{width:100%;accent-color:#101418;height:32px}
+.done{background:var(--ok2);border-radius:12px;padding:10px 12px;margin:12px 0;font-size:14px}
+.done b{color:var(--ok)}
+.warn{background:var(--red2);border-radius:12px;padding:10px 12px;margin:10px 0;font-size:14px}
+.list{display:grid;gap:6px}
+.li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;text-align:left;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:9px 11px;min-height:52px}
+.li .w{font-size:12px;font-weight:800;background:var(--soft);border-radius:5px;padding:1px 6px}
+.li small{display:block;color:var(--muted);font-size:13px}
+.li .st{font-size:12px;font-weight:800;white-space:nowrap}
+.li.lock{opacity:.5}
+.li.cur{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.notes{font-size:13px;color:var(--muted);margin-top:16px;border-top:1px solid var(--line);padding-top:10px}
+.notes a{color:var(--blue)}
+.report{font-family:"Noto Serif TC","Noto Sans TC",serif;background:var(--card);border:1px solid var(--line);border-radius:4px;padding:18px;font-size:15px;line-height:1.85}
+.report h4{text-align:center;margin:0 0 10px;font-size:18px}
+.report h5{margin:12px 0 2px;font-size:15px}
+.foot{font-size:13px;color:var(--muted);margin-top:18px}
+@media(max-width:900px){
+ html,body{height:auto}.app{display:block}.main{display:block}
+ .stage{height:48svh;min-height:300px}
+ .side{border-left:0;border-top:1px solid var(--line);display:block}
+ .tabs{position:sticky;top:0;background:var(--bg);z-index:3}
+ .pane{overflow:visible}
+ .meters{width:100%;justify-content:space-between}
+}
+@media(max-width:600px){.steps div span{display:none}.steps div{padding-right:5px}.hint{display:none}h2{font-size:22px}}
+</style>
+</head>
+<body>
+<div class="app">
+ <header class="top">
+  <div class="brand"><b>查核現場模擬 Audit Floor</b><span>森越精密工業 · 民國 115 年度（2026）財務報表查核 · 你是領組（Senior）</span></div>
+  <div class="steps" id="steps"></div>
+  <div class="meters" id="meters"></div>
+ </header>
+ <div class="main">
+  <div class="stage" id="stage">
+   <div class="loading" id="loading">正在搭建廠區模型…</div>
+   <div class="lbls" id="lbls"></div>
+   <div class="hud"><button id="zin" aria-label="放大">+</button><button id="zout" aria-label="縮小">−</button><button class="w" id="zhome">全景</button></div>
+   <div class="hint">拖曳平移 · 滾輪縮放 · 點區域或標記開始工作</div>
+  </div>
+  <aside class="side">
+   <nav class="tabs" id="tabs"><button data-tab="task" class="on">任務</button><button data-tab="index">底稿索引</button><button data-tab="find">發現事項</button></nav>
+   <div class="pane" id="pane"></div>
+  </aside>
+ </div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+/* ============ helpers ============ */
+const $=s=>document.querySelector(s);
+const fmt=n=>Math.round(n).toLocaleString('en-US');
+const pct=(a,b)=>((a-b)/Math.abs(b)*100);
+const NOTES={ch3:['Ch3 查核報告','https://claude.ai/artifact/H874JHvHdfBPLTCRH5X3ED'],std:['審計準則 700/701/705/706','https://claude.ai/artifact/HCoL4fVv5Bkb4HoxGrQU2M'],ch4:['Ch4 職業道德','https://claude.ai/artifact/LYHE14nU61pCJUDH31Aarg'],ch5:['Ch5 法律責任','https://claude.ai/artifact/GoPot8n98tt5SMSwP9peVp'],ch6:['Ch6 查核責任與目標','https://claude.ai/artifact/Bu3XNTfaq67vBcHnxEUpUZ'],ch7:['Ch7 查核證據','https://claude.ai/artifact/SjDFLiuy9pzgUEPBzjKgM1'],bank:['審計學題庫・錯題本','https://claude.ai/artifact/EMmR9W4h1QPBiY78pWvCYb']};
+function lnCk(n,k){let s=0;for(let i=1;i<=k;i++)s+=Math.log(n-k+i)-Math.log(i);return s}
+function bcdf(k,n,p){if(p<=0)return 1;if(p>=1)return k>=n?1:0;let s=0;for(let i=0;i<=k;i++)s+=Math.exp(lnCk(n,i)+i*Math.log(p)+(n-i)*Math.log(1-p));return s}
+function sampleSize(aro,tdr,ep){for(let n=5;n<=1500;n++){const k=Math.ceil(n*ep-1e-9);if(bcdf(k,n,tdr)<=aro)return n}return 1500}
+function cuer(d,n,aro){let lo=0,hi=1;for(let i=0;i<60;i++){const m=(lo+hi)/2;if(bcdf(d,n,m)>aro)lo=m;else hi=m}return hi}
+
+/* ============ state ============ */
+const KEY='audit-floor-v1';
+const fresh=()=>({hours:0,budget:250,done:{},pts:{},t:{},found:{},cur:'A1',tab:'task',mat:{base:'pbt',pct:5,pm:75,tr:5},mgmt:null});
+let S=fresh();
+try{const raw=window.claude?.hot?.data?.S||JSON.parse(localStorage.getItem(KEY)||'null');if(raw&&raw.t)S=Object.assign(fresh(),raw)}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+window.claude?.hot?.snapshot?.(()=>({S}));
+const T=id=>(S.t[id]=S.t[id]||{a:{}});
+
+/* ============ client data (千元, fictional) ============ */
+const TB=[
+ ['現金及約當現金','Cash',85200,92400,false,'變動 −8%，與營運規模一致，不是本年度主要風險。'],
+ ['應收帳款淨額','Accounts receivable',412000,298500,true,'營收只成長 6%，應收卻成長 38%：可能有虛增銷貨、截止錯誤或收款惡化（存在、評價、截止）。'],
+ ['備抵損失','Loss allowance',2100,6400,true,'應收大增、備抵反而減少 67%：預期信用損失可能低估（評價）。'],
+ ['存貨','Inventory',356000,284000,true,'存貨成長 25%，週轉天數拉長：可能有過時呆滯或虛增（存在、評價）。'],
+ ['不動產、廠房及設備','PP&E',620000,640000,false,'減少約等於本年折舊，沒有異常。'],
+ ['應付帳款','Accounts payable',198000,205000,true,'存貨增加、應付反而減少：要擔心負債不完整（未入帳負債）。'],
+ ['營業收入','Revenue',1860000,1755000,false,'單看成長 6% 不算異常，要和毛利率、應收一起看。'],
+ ['毛利率','Gross margin %',30.0,26.0,true,'產業平均約 26%，今年突然升 4 個百分點：收入高估或銷貨成本低估的典型訊號。'],
+ ['營業費用','Operating expenses',410000,395000,false,'成長 3.8%，與營收大致同步。'],
+ ['稅前淨利','Profit before tax',120000,43300,false,'暴增 177%。管理階層的績效獎金以稅前淨利 1 億元為門檻：要記在舞弊風險（誘因／壓力）。']];
+
+/* ============ tasks ============ */
+const PH=['規劃與風險評估','控制測試','證實程序','完成查核與報告'];
+const ST={war:'會計師查核室',meet:'會議室',acct:'會計部',it:'IT 機房',treas:'財務室',wh:'倉庫',dock:'出貨碼頭'};
+
+/* designed issues — used by QC review at the end */
+const ISSUES={
+ cut1:{d:'SI-24318 目的地交貨，1/3 才到貨卻在 12/30 認列收入',amt:3200,wp:'C2',adj:'借 銷貨收入 3,200／貸 應收帳款 3,200（並轉回存貨及銷貨成本）'},
+ cut2:{d:'SI-24322 起運點交貨 12/31 出貨，延至 1/2 入帳（收入低估）',amt:-900,wp:'C2',adj:'借 應收帳款 900／貸 銷貨收入 900'},
+ obs:{d:'T-0315 主軸組 SP-80 最後異動 2024/03、無在手訂單，應沖減至淨變現價值',amt:4500,wp:'C1',adj:'借 銷貨成本（存貨跌價損失） 4,500／貸 備抵存貨跌價 4,500'},
+ cons:{d:'T-0420 精密導螺桿為凱岳科技寄銷品，不屬公司所有卻列入存貨',amt:1200,wp:'C1',adj:'借 銷貨成本 1,200／貸 存貨 1,200（盤點清冊剔除）'},
+ ret:{d:'北辰自動化 12/28 已退貨 1,800，帳上未沖轉',amt:1800,wp:'C3',adj:'借 銷貨退回 1,800／貸 應收帳款 1,800'},
+ unrec:{d:'協力廠 12 月加工費 2,100（驗收單 12/22）於 1 月付款，年底未估列',amt:2100,wp:'C4',adj:'借 加工費用 2,100／貸 應付帳款 2,100'},
+ bh:{d:'JE-1231-099 財務長 12/31 23:48 入帳「年度調整」5,000，屬未符合條件之開帳單但未出貨（bill-and-hold）',amt:5000,wp:'C5',adj:'借 銷貨收入 5,000／貸 應收帳款 5,000'},
+ bk:{d:'期後：鼎泰電子 2/10 聲請重整，其年底應收 2,600 之財務困難於年底已存在（調整事項）',amt:2600,wp:'D1',adj:'借 預期信用減損損失 2,600／貸 備抵損失 2,600'},
+ pledge:{d:'銀行函證：定存 20,000 已設質擔保短期借款，附註草稿未揭露',amt:0,wp:'C4',adj:'補充揭露質押資產'},
+ rpt:{d:'宏昇貿易為董事長配偶持股 60% 之關係人，授信 180 天遠長於一般 60 天',amt:0,wp:'C3',adj:'補充揭露關係人交易，並評估交易實質'},
+ fire:{d:'期後 2/20 倉庫 B 區火災，存貨損失約 8,000（非調整事項）',amt:0,wp:'D1',adj:'揭露期後事項'},
+ suit:{d:'律師函：專利侵權訴訟，敗訴「有可能但非很有可能」，金額無法可靠估計',amt:0,wp:'D1',adj:'揭露或有負債，不認列負債準備'},
+ itgc:{d:'ITGC：IT 工程師具正式環境寫入權限、會計主任兼管供應商主檔與付款核准、離職員工帳號未停用',amt:0,wp:'B2',adj:'致管理階層函（Management letter）並評估缺失嚴重性'},
+ ctl:{d:'銷貨信用核准控制偏差率上限超過可容忍偏差率，控制不可信賴',amt:0,wp:'B1',adj:'提高控制風險，擴大應收帳款證實程序'}};
+const addFind=k=>{S.found[k]=1};
+
+function quiz(st,qs,locked){return qs.map(q=>{const a=st.a[q.id];const showAns=locked;return `<div class="q"><b>${q.q}</b><div class="opts">${q.o.map((o,i)=>{let c='opt';if(a===i)c+=' on';if(showAns&&i===q.a)c+=' ok';else if(showAns&&a===i)c+=' bad';return `<button class="${c}" data-act="pick" data-k="${q.id}" data-v="${i}" ${locked?'disabled':''}>${o}</button>`}).join('')}</div>${showAns?`<div class="why">${q.why}</div>`:''}</div>`}).join('')}
+const quizPts=(st,qs)=>qs.filter(q=>st.a[q.id]===q.a).length;
+const quizReady=(st,qs)=>qs.every(q=>st.a[q.id]!=null);
+
+const QA1=[
+ {id:'i',q:'查帳員小林告訴你：他去年買了 2,000 股森越股票（市值約 9 萬元），金額很小。你怎麼處理？',o:['金額不重大，讓他繼續參與','將小林調離本案查核團隊，並在底稿記錄獨立性評估','請他簽一份保證不受影響的聲明即可'],a:1,why:'查核團隊成員對受查者有直接財務利益，不論金額大小都產生自身利益威脅，無法以防護措施降至可接受水準，必須調離（或在加入前處分）。對應 Ch4 職業道德。'},
+ {id:'p',q:'森越今年更換會計師。和前任會計師溝通，正確的做法是？',o:['由前任會計師主動通知後任','後任會計師在接受委任前，經受查者同意後主動與前任聯繫','依法不得與前任溝通，以免洩密'],a:1,why:'溝通責任在後任；因為涉及客戶機密，須先取得受查者同意。若受查者拒絕，後任應審慎考慮是否承接。'},
+ {id:'r',q:'前任回覆：「去年與管理階層對存貨跌價的提列金額有過爭執。」這代表？',o:['與今年無關，前任的問題不必理會','把存貨評價列為今年的重大不實表達風險，並在規劃時特別因應','直接拒絕委任'],a:1,why:'前任提供的資訊是承接與規劃的重要證據。管理階層曾抗拒提列跌價，是存貨評價的高風險訊號。'}];
+const QB1=[{id:'c',q:'抽樣結果出來了。依據偏差率上限（CUER）與可容忍偏差率（TDR）的比較，結論是？',o:['CUER ≤ TDR：控制有效，可信賴並減少證實程序','CUER > TDR：控制不可信賴，提高控制風險並擴大證實程序','偏差只有幾筆，樣本偏差率低於 TDR 就可以信賴'],a:1,why:'判斷要看「偏差率上限」而不是樣本偏差率，因為抽樣風險必須考慮進去。CUER 大於 TDR 表示有超過可接受的風險是控制其實沒有運作。'}];
+const QB2=[{id:'c',q:'辨認出這些 ITGC 缺失後，對財報查核的影響是？',o:['ITGC 與財報無關，不影響查核','依賴 ERP 自動控制與系統報表的程度要降低：提高控制風險，改用更多證實程序並測試報表完整性與正確性（IPE）','直接出具否定意見'],a:1,why:'ITGC 是自動化控制可信賴的前提。程式變更與存取權限有缺失，系統產生的報表（如帳齡表）就要另外驗證。這些也要以書面致治理單位（顯著缺失）。'}];
+const QC4=[{id:'b',q:'銀行函證回函顯示：定存 20,000 千元已設定質權，擔保短期借款。附註草稿寫「無質押資產」。你怎麼處理？',o:['金額小於重大性，不用處理','要求公司在附註揭露質押資產（表達與揭露的完整性）','改列為應收帳款'],a:1,why:'質押資產屬必要揭露，影響使用者對流動性的判斷；揭露不實是質性重大，不只看金額。'}];
+const QC5=[{id:'b',q:'財務長解釋：「客戶要求我們先開發票、貨暫存我們倉庫，所以年底先認列。」但客戶沒有書面要求、貨品也未單獨區分。結論？',o:['財務長說明合理，接受','不符合「開帳單但未出貨」認列條件（IFRS 15），應迴轉收入 5,000','改列為合約負債後仍認列收入'],a:1,why:'bill-and-hold 要同時符合：有實質理由（通常客戶要求）、商品已單獨辨認為客戶所有、可隨時移轉、不能挪作他用。這筆由財務長在年度最後一刻手動入帳，又剛好讓稅前淨利跨過獎金門檻，是典型管理階層踰越控制。'}];
+const QD2=[
+ {id:'d',q:'管理階層聲明書（書面聲明）的日期應該是？',o:['資產負債表日 115/12/31','查核報告日 116/3/8（儘量接近且不得晚於）','財報經董事會通過後一個月'],a:1,why:'聲明書日期應儘可能接近、但不晚於查核報告日，才能涵蓋到報告日為止的期後事項。'},
+ {id:'s',q:'由誰簽署？',o:['負責本案的會計師','對財報負責的管理階層，通常是總經理與財務長','公司內部稽核主管'],a:1,why:'書面聲明是管理階層的聲明，證明他們承認對財報的責任並已提供所有資訊。若管理階層拒絕提供，屬查核範圍受限，通常為無法表示意見。'},
+ {id:'g',q:'繼續經營評估：流動比率 1.62、速動比率 1.01，營業現金流量為正，借款可續約。結論？',o:['存在重大不確定性，需加「繼續經營有關之重大不確定性」段','未發現重大不確定性，查核報告不需特別段落','必須出具無法表示意見'],a:1,why:'沒有重大財務或營運疑慮時，結論是繼續經營假設適當且無重大不確定性；仍要在底稿記錄評估過程（審計準則 570）。'}];
+
+const TASKS=[
+ {id:'A1',wp:'A-1',ph:0,st:'meet',t:'承接委任與獨立性',max:3,hrs:8,notes:['ch4','ch5'],
+  ui(st,lk){return `<div class="say"><b>總經理 周志明</b>我們換會計師是因為公費談不攏，跟前任沒什麼問題啦。委任書你們準備好就簽。</div><p class="sm">承接前要做三件事：評估事務所與團隊的獨立性、與前任會計師溝通、簽訂委任書（確認查核目的、雙方責任、財報編製架構）。</p>${quiz(st,QA1,lk)}`},
+  ready:st=>quizReady(st,QA1),
+  submit(st){if(st.a.r===1)S.riskHint=1;return quizPts(st,QA1)}},
+ {id:'A2',wp:'A-2',ph:0,st:'acct',t:'瞭解受查者與初步分析性程序',max:5,hrs:14,notes:['ch7'],
+  ui(st,lk){const f=st.f||{};return `<p class="sm">會計部給了試算表。產業：工具機零組件，主要客戶是半導體設備廠。<b>勾出你認為異常、要列為風險的項目</b>（規劃階段的分析性程序屬風險評估程序，準則 315）。</p>
+  <div class="scroll"><table><thead><tr><th></th><th>科目（千元）</th><th class="n">115 年</th><th class="n">114 年</th><th class="n">變動</th></tr></thead><tbody>${TB.map((r,i)=>{const isPct=r[0]==='毛利率';const ch=isPct?(r[2]-r[3]).toFixed(1)+' pt':pct(r[2],r[3]).toFixed(1)+'%';const cls=lk?(r[4]&&f[i]?'sel':(!r[4]&&f[i]?'exc':'')):(f[i]?'sel':'');return `<tr class="${cls}"><td><input type="checkbox" id="a2-${i}" data-act="flag" data-v="${i}" ${f[i]?'checked':''} ${lk?'disabled':''} aria-label="標記 ${r[0]}"></td><td>${r[0]}<div class="mu" style="font-size:12px">${r[1]}</div>${lk&&(r[4]||f[i])?`<div class="why">${r[4]?'✓ ':'✗ 不是重點：'}${r[5]}</div>`:''}</td><td class="n">${isPct?r[2].toFixed(1)+'%':fmt(r[2])}</td><td class="n">${isPct?r[3].toFixed(1)+'%':fmt(r[3])}</td><td class="n">${ch}</td></tr>`}).join('')}</tbody></table></div>
+  <div class="kpis"><div>應收週轉天數<b>${Math.round(412000/1860000*365)} 天</b>去年 ${Math.round(298500/1755000*365)} 天</div><div>存貨週轉天數<b>${Math.round(356000/1302000*365)} 天</b>去年 ${Math.round(284000/1298700*365)} 天</div><div>備抵／應收<b>0.5%</b>去年 2.1%</div></div>`},
+  ready:st=>Object.values(st.f||{}).some(Boolean),
+  on(a,v,st){if(a==='flag'){st.f=st.f||{};st.f[v]=!st.f[v]}},
+  submit(st){const f=st.f||{};let g=0,b=0;TB.forEach((r,i)=>{if(f[i]){r[4]?g++:b++}});return Math.max(0,Math.min(5,g-b))}},
+ {id:'A3',wp:'A-3',ph:0,st:'war',t:'決定重大性',max:3,hrs:6,notes:['ch6'],ext:1,
+  ui(st,lk){const m=S.mat;const base={pbt:[120000,'稅前淨利'],rev:[1860000,'營業收入'],ta:[1735000,'資產總額']}[m.base];const om=base[0]*m.pct/100,pm=om*m.pm/100,tr=om*m.tr/100;
+  return `<p class="sm">重大性是「多大的錯誤會影響使用者決策」。先選基準，再訂比率。<span class="ext">筆記外補充</span></p>
+  <h3>基準 Benchmark</h3><div class="chips">${[['pbt','稅前淨利 120,000'],['rev','營業收入 1,860,000'],['ta','資產總額 1,735,000']].map(([k,l])=>`<button class="chip ${m.base===k?'on':''}" data-act="base" data-v="${k}" ${lk?'disabled':''}>${l}</button>`).join('')}</div>
+  <h3 id="a3-l">比率 ${m.pct}%</h3><input type="range" id="a3-pct" min="0.5" max="10" step="0.5" value="${m.pct}" data-act="pct" ${lk?'disabled':''} aria-label="重大性比率">
+  <h3>執行重大性 ＝ 整體 × ${m.pm}%</h3><div class="chips">${[50,60,75].map(v=>`<button class="chip ${m.pm===v?'on':''}" data-act="pm" data-v="${v}" ${lk?'disabled':''}>${v}%</button>`).join('')}</div>
+  <div class="kpis"><div class="hl">整體重大性<b>${fmt(om)}</b>千元</div><div>執行重大性<b>${fmt(pm)}</b>千元</div><div>明顯微小門檻<b>${fmt(tr)}</b>整體 × ${m.tr}%</div></div>
+  <div class="key"><b class="h">實務常見範圍</b>營利事業以<b>稅前淨利 5%</b>（3%–10%）最常見；獲利不穩定或接近損益兩平改用營收 0.5%–1% 或資產 1%–2%。執行重大性通常 50%–75%：風險越高、去年錯誤越多，取越低。低於「明顯微小」的錯誤不必累計。</div>
+  ${lk?`<div class="why">${S.mat.base==='pbt'&&m.pct>=3&&m.pct<=7?'✓ 基準與比率合理。':'△ 今年獲利穩定且是使用者最關注的指標，稅前淨利 3%–7% 較適當。'} ${m.pm<=60?'✓ 高風險首年查核，執行重大性取較低比例是保守做法。':'△ 首年查核、前任與管理階層有爭議，執行重大性取 50%–60% 較穩健。'}</div>`:''}`},
+  ready:()=>true,
+  on(a,v){const m=S.mat;if(a==='base')m.base=v;if(a==='pct')m.pct=+v;if(a==='pm')m.pm=+v},
+  submit(){const m=S.mat;let p=0;if(m.base==='pbt')p++;if(m.pct>=3&&m.pct<=7)p++;if(m.pm<=60)p++;return p}},
+ {id:'A4',wp:'A-4',ph:0,st:'war',t:'風險評估與舞弊腦力激盪',max:5,hrs:12,notes:['ch6','ch7'],ext:1,
+  ui(st,lk){st.r=st.r||{};const A=[['rev','收入（發生、截止）','H'],['ar','應收帳款（評價）','H'],['inv','存貨（存在、評價）','H'],['ap','應付帳款（完整性）','H'],['ppe','不動產廠房設備','L']];const L={H:1,M:.6,L:.35};const AR=.05;
+  return `<p class="sm">查核風險模型：<b>可接受查核風險 AAR = 固有風險 IR × 控制風險 CR × 偵查風險 PDR</b>。點 IR／CR 切換「高／中／低」，看計畫偵查風險與需要的證據量。控制尚未測試前，CR 先評為高。<span class="ext">筆記外補充</span></p>
+  ${S.riskHint?'<div class="say"><b>A-1 前任溝通紀錄</b>前任曾與管理階層對存貨跌價有爭執。</div>':''}
+  <div class="scroll"><table><thead><tr><th>領域・聲明</th><th>IR</th><th>CR</th><th class="n">PDR</th><th>證據量</th></tr></thead><tbody>${A.map(([k,n,ans])=>{const ir=st.r[k+'i']||'M',cr=st.r[k+'c']||'H';const pdr=Math.min(1,AR/(L[ir]*L[cr]));const ev=pdr<.1?'大量':pdr<.2?'中等':'少量';return `<tr><td>${n}${lk?`<div class="why">${ir===ans?'✓':'✗'} 建議 IR：${ans==='H'?'高':'低'}</div>`:''}</td><td><button class="chip" data-act="r" data-v="${k}i" ${lk?'disabled':''}>${{H:'高',M:'中',L:'低'}[ir]}</button></td><td><button class="chip" data-act="r" data-v="${k}c" ${lk?'disabled':''}>${{H:'高',M:'中',L:'低'}[cr]}</button></td><td class="n">${(pdr*100).toFixed(0)}%</td><td>${ev}</td></tr>`}).join('')}</tbody></table></div>
+  <h3>舞弊腦力激盪（準則 240）</h3>${[['f1','收入認列推定為舞弊風險（除非有理由推翻）'],['f2','管理階層踰越控制：必須執行分錄測試、複核會計估計偏差、評估重大非常規交易'],['f3','因為管理階層誠實可靠，本案不需要考慮舞弊']].map(([k,l])=>`<label class="opt" style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="a4-${k}" data-act="fr" data-v="${k}" ${st.r[k]?'checked':''} ${lk?'disabled':''}> ${l}</label>`).join('')}
+  <div class="key"><b class="h">舞弊三角</b>誘因／壓力：稅前淨利 1 億的獎金門檻。機會：財務長可直接手動入帳。合理化：「明年訂單會補回來」。</div>
+  ${lk?'<div class="why">f1、f2 是準則的強制要求；不論對管理階層的印象如何，都必須保持專業懷疑，所以 f3 不能選。</div>':''}`},
+  ready:()=>true,
+  on(a,v,st){st.r=st.r||{};if(a==='r'){const o=['H','M','L'];const cur=st.r[v]||(v.endsWith('c')?'H':'M');st.r[v]=o[(o.indexOf(cur)+1)%3]}if(a==='fr')st.r[v]=!st.r[v]},
+  submit(st){const r=st.r;let p=0;['rev','ar','inv'].forEach(k=>{if((r[k+'i']||'M')==='H')p++});if(r.f1&&r.f2&&!r.f3)p+=2;else if((r.f1||r.f2)&&!r.f3)p++;return Math.min(5,p)}},
+
+ {id:'B1',wp:'B-1',ph:1,st:'acct',t:'銷貨循環控制測試（屬性抽樣）',max:3,hrs:10,notes:['ch7'],ext:1,
+  ui(st,lk){st.p=st.p||{aro:.10,tdr:.05,ep:.01};const p=st.p;const n=sampleSize(p.aro,p.tdr,p.ep);const ch=(k,arr,f)=>arr.map(v=>`<button class="chip ${p[k]===v?'on':''}" data-act="p" data-k="${k}" data-v="${v}" ${st.ran?'disabled':''}>${f(v)}</button>`).join('');
+  let res='';if(st.ran){const r=st.ran;res=`<h3>抽樣結果</h3><div class="kpis"><div>樣本<b>${r.n}</b>張發票</div><div>偏差<b>${r.d}</b>筆</div><div>樣本偏差率<b>${(r.d/r.n*100).toFixed(1)}%</b></div><div class="${r.cu>p.tdr?'':'hl'}">偏差率上限 CUER<b class="${r.cu>p.tdr?'up':''}">${(r.cu*100).toFixed(1)}%</b>TDR ${(p.tdr*100)}%</div></div>
+  <div class="scroll"><table><thead><tr><th>發票</th><th>日期</th><th class="n">金額</th><th>信用核准</th></tr></thead><tbody>${r.rows.map(x=>`<tr class="${x[3]?'':'exc'}"><td>${x[0]}</td><td>${x[1]}</td><td class="n">${fmt(x[2])}</td><td>${x[3]?'✓ 有簽核':'✗ 超過額度未經核准'}</td></tr>`).join('')}</tbody></table></div><p class="mu sm">只列出前 8 筆與所有偏差。偏差都是業務在月底趕出貨時跳過信用核准。</p>${quiz(st,QB1,lk)}`}
+  return `<p class="sm">要測的控制：<b>銷貨超過客戶信用額度須經財務長核准</b>（對應應收帳款評價、發生）。母體：115 年 4,820 張銷貨發票。設定參數後由系統算出樣本量（以二項分配計算，與 AICPA 抽樣表一致）。<span class="ext">筆記外補充</span></p>
+  <h3>可接受過度信賴風險 ARO</h3><div class="chips">${ch('aro',[.05,.10],v=>v*100+'%')}</div>
+  <h3>可容忍偏差率 TDR</h3><div class="chips">${ch('tdr',[.04,.05,.06,.08,.10],v=>v*100+'%')}</div>
+  <h3>預期母體偏差率 EPDR</h3><div class="chips">${ch('ep',[0,.005,.01,.015],v=>(v*100)+'%')}</div>
+  <div class="kpis"><div class="hl">樣本量<b>${n}</b>張發票</div><div>預估時數<b>${Math.round(10+n*.3)}</b>小時</div></div>
+  ${st.ran?'':`<div class="row"><button class="btn y" data-act="run">抽樣並執行測試</button></div>`}${res}`},
+  ready:st=>!!st.ran&&quizReady(st,QB1),
+  on(a,v,st,el){if(a==='p')st.p[el.dataset.k]=+v;if(a==='run'){const p=st.p;const n=sampleSize(p.aro,p.tdr,p.ep);const d=Math.max(1,Math.round(n*.026));const rows=[];for(let i=0;i<8;i++)rows.push(['SI-'+(20113+i*571),'115/'+(1+i)+'/'+(5+i*3),180+((i*7919)%900),true]);for(let j=0;j<d;j++)rows.push(['SI-2'+(3988+j*97),'115/'+(3+j*4)+'/30',1400+j*620,false]);st.ran={n,d,cu:cuer(d,n,p.aro),rows}}},
+  submit(st){const p=st.p;let s=quizPts(st,QB1)*2;if(p.aro<=.1&&p.tdr<=.06)s++;addFind('ctl');S.crHigh=1;return Math.min(3,s)},
+  cost:st=>Math.round(10+(st.ran?st.ran.n:0)*.3)},
+ {id:'B2',wp:'B-2',ph:1,st:'it',t:'資訊一般控制（ITGC）存取權限',max:4,hrs:16,notes:['ch7'],ext:1,
+  ui(st,lk){st.m=st.m||{};const U=[['王建宏','IT 工程師','ERP 程式開發；正式環境資料庫寫入權限',1,'開發與上線未分離：可自行改程式並直接上線，程式變更控制失效。'],['陳美玲','會計主任','新增／修改供應商主檔；核准付款',1,'職能未分工：可新增假供應商再自己核准付款。'],['李志明','前業務（115/9/30 離職）','帳號仍啟用，最後登入 115/11/14',1,'離職帳號未停用，且離職後仍有登入：存取管理失效，需追查登入期間做了什麼。'],['張雅婷','出納','付款執行；無核准、無主檔權限',0,'權限與職務一致。'],['林子豪','業務','建立訂單；無法修改信用額度',0,'權限與職務一致。'],['黃書瑜','內部稽核','全系統唯讀查詢',0,'唯讀權限適合稽核。']];
+  return `<p class="sm">從 ERP 匯出的使用者權限清單。<b>勾出有缺失的帳號</b>。<span class="ext">筆記外補充</span></p><div class="list">${U.map((u,i)=>{const on=st.m[i];const c=lk?(u[3]?(on?'ok':'bad'):(on?'bad':'')):'';return `<label class="li" style="${c==='ok'?'background:var(--ok2)':c==='bad'?'background:var(--red2)':''}"><input type="checkbox" id="b2-${i}" data-act="mk" data-v="${i}" ${on?'checked':''} ${lk?'disabled':''}><span><b>${u[0]}</b> · ${u[1]}<small>${u[2]}</small>${lk?`<small>${u[3]?'缺失：':'正常：'}${u[4]}</small>`:''}</span><span class="st">${lk?(u[3]?'缺失':'正常'):''}</span></label>`}).join('')}</div>${quiz(st,QB2,lk)}`},
+  ready:st=>quizReady(st,QB2),
+  on(a,v,st){if(a==='mk')st.m[v]=!st.m[v]},
+  submit(st){const truth=[1,1,1,0,0,0];let s=0;truth.forEach((t,i)=>{if(!!st.m[i]===!!t)s+=.5});if(Object.keys(st.m).some(i=>st.m[i]&&truth[i]))addFind('itgc');return Math.min(4,Math.floor(s)+quizPts(st,QB2))}},
+
+ {id:'C1',wp:'C-1',ph:2,st:'wh',t:'存貨監盤（觀察實地盤點）',max:5,hrs:12,notes:['ch7'],
+  ui(st,lk){st.x=st.x||{};const L=TAGS.map(t=>{const x=st.x[t.id];let body='';if(x){body=`<small>${t.res}</small>`;if(t.id==='T-0315'){body+=x.claim==null?`<div class="say" style="margin:8px 0"><b>倉管 老許</b>這批 SP-80 都是好的，下個月就會出貨，不用提跌價啦。</div><div class="opts"><button class="opt" data-act="claim" data-v="0">接受說法，記錄在底稿</button><button class="opt" data-act="claim" data-v="1">要求在手訂單與存貨異動報表佐證</button></div>`:`<small>${x.claim?'→ 系統顯示 SP-80 無任何在手訂單，最後一次出貨是 2024/03，型號已停產。淨變現價值趨近於零，應提列跌價 4,500。':'→ 你接受了口頭說法。詢問本身不足以作為結論的證據（Ch7）。'}</small>`}if(t.id==='T-0420'){body+=x.cons==null?`<div class="opts" style="margin-top:8px"><button class="opt" data-act="cons" data-v="0">照數量列入存貨</button><button class="opt" data-act="cons" data-v="1">從盤點清冊剔除，並函證凱岳確認所有權</button></div>`:`<small>${x.cons?'→ 已剔除 1,200。看得到的東西不代表是公司的：實體檢視只證明存在，不能證明權利。':'→ 寄銷品被列入存貨，權利與義務聲明錯誤。'}</small>`}}
+   return `<div class="li ${S.sel===t.id?'cur':''}"><span class="w">${t.dir}</span><span><b>${t.id}</b> ${t.n}<small>${t.book}</small>${body}</span>${x?'<span class="st">已測</span>':`<button class="btn g" data-act="test" data-v="${t.id}" ${lk?'disabled':''}>抽盤 3h</button>`}</div>`}).join('');
+  return `<p class="sm">12/31 下午 5 點，倉庫停止收發貨，公司盤點人員兩人一組盤點。你的工作：<b>觀察盤點程序</b>是否被遵守，並<b>抽盤</b>。點「抽盤」時倉庫裡對應的貨架會亮起。</p><div class="key"><b class="h">兩個方向</b><b>帳→實</b>（由盤點清冊追到實物）測<b>存在</b>；<b>實→帳</b>（由實物追到清冊）測<b>完整性</b>。兩個方向都要做。</div><div class="list">${L}</div>`},
+  ready:st=>Object.keys(st.x||{}).length>=3&&(!st.x['T-0315']||st.x['T-0315'].claim!=null)&&(!st.x['T-0420']||st.x['T-0420'].cons!=null),
+  on(a,v,st){if(a==='test'){st.x[v]={};S.sel=v;focusTag(v)}if(a==='claim')st.x['T-0315'].claim=+v;if(a==='cons')st.x['T-0420'].cons=+v},
+  submit(st){const x=st.x;let p=0;if(x['T-0315']?.claim){p+=2;addFind('obs')}if(x['T-0420']?.cons){p+=2;addFind('cons')}const dirs=new Set(Object.keys(x).map(id=>TAGS.find(t=>t.id===id).dir));if(dirs.size===2)p++;S.sel=null;return p},
+  cost:st=>12+Object.keys(st.x||{}).length*3},
+ {id:'C2',wp:'C-2',ph:2,st:'dock',t:'銷貨截止測試',max:6,hrs:14,notes:['ch6'],
+  ui(st,lk){st.c=st.c||{};const R=[['SI-24311','12/27','起運點','—','12/27',1450,0],['SI-24315','12/29','目的地','12/30','12/29',2100,0],['SI-24318','12/30','目的地','116/1/3','12/30',3200,1],['SI-24320','12/31','起運點','—','12/31',780,0],['SI-24322','12/31','起運點','—','116/1/2',900,2],['SI-24326','116/1/2','起運點','—','116/1/2',1050,0]];const lab=['正確','收入高估','收入低估'];
+  return `<p class="sm">取出 12/31 前後 5 天的出貨單、運送條件和入帳日。<b>控制權移轉</b>（IFRS 15）決定收入歸屬：起運點交貨（FOB shipping point）出貨即移轉；目的地交貨（FOB destination）到貨才移轉。</p>
+  <div class="list">${R.map((r,i)=>{const v=st.c[i];return `<div class="li"><span class="w">${r[0]}</span><span>出貨 ${r[1]} · ${r[2]}交貨${r[3]!=='—'?' · 到貨 '+r[3]:''}<small>入帳 ${r[4]} · ${fmt(r[5])} 千元</small><span class="chips" style="margin-top:6px">${lab.map((l,k)=>`<button class="chip ${v===k?(lk?(k===r[6]?'ok':'bad'):'on'):(lk&&k===r[6]?'ok':'')}" data-act="c" data-k="${i}" data-v="${k}" ${lk?'disabled':''}>${l}</button>`).join('')}</span></span><span></span></div>`}).join('')}</div>${lk?'<div class="why">SI-24318 目的地交貨、1/3 才到：12/30 認列太早，收入高估 3,200（截止、發生）。SI-24322 起運點交貨 12/31 已出貨：控制已移轉卻延到 1/2 入帳，收入低估 900（截止、完整性）。</div>':''}`},
+  ready:st=>Object.keys(st.c||{}).length===6,
+  on(a,v,st,el){if(a==='c')st.c[el.dataset.k]=+v},
+  submit(st){const ans=[0,0,1,0,2,0];let p=0;ans.forEach((a,i)=>{if(st.c[i]===a)p++});if(st.c[2]===1)addFind('cut1');if(st.c[4]===2)addFind('cut2');return p}},
+ {id:'C3',wp:'C-3',ph:2,st:'acct',t:'應收帳款函證',max:6,hrs:10,notes:['ch7'],
+  ui(st,lk){st.s=st.s||{};const sent=st.sent;
+  const rows=AR.map((r,i)=>`<label class="li"><input type="checkbox" id="c3-${i}" data-act="s" data-v="${i}" ${st.s[i]?'checked':''} ${sent||lk?'disabled':''}><span><b>${r[0]}</b>${r[2]?'<small>'+r[2]+'</small>':''}${sent&&st.s[i]?`<small style="color:var(--ink)">${r[3]}</small>`:''}</span><span class="st">${fmt(r[1])}</span></label>`).join('');
+  let after='';if(sent){after=`${st.s[2]?`<h3>北辰自動化：差異 1,800</h3><div class="opts">${[['以客戶說法為準，直接調整','0'],['取得退貨單、驗收紀錄與 1/5 開立的折讓單，查明差異原因','1'],['差異小於執行重大性，不必處理','2']].map(([l,k])=>`<button class="opt ${st.d===+k?(lk?(k==='1'?'ok':'bad'):'on'):(lk&&k==='1'?'ok':'')}" data-act="d" data-v="${k}" ${lk?'disabled':''}>${l}</button>`).join('')}</div>`:''}
+  ${st.s[3]?`<h3>永碩機電：第二次函證仍未回函</h3><div class="opts">${[['檢查期後收款（1/20 收到 38,600）及出貨單、客戶簽收單','1'],['請森越業務打電話問客戶，口頭確認即可','0'],['未回函視為同意，不需其他程序','2']].map(([l,k])=>`<button class="opt ${st.alt===+k?(lk?(k==='1'?'ok':'bad'):'on'):(lk&&k==='1'?'ok':'')}" data-act="alt" data-v="${k}" ${lk?'disabled':''}>${l}</button>`).join('')}</div>`:''}
+  ${st.s[1]?`<label class="opt" style="display:flex;gap:10px;align-items:center;margin-top:12px"><input type="checkbox" id="c3-rpt" data-act="rpt" ${st.rpt?'checked':''} ${lk?'disabled':''}> 宏昇貿易是關係人，授信條件異常：列入發現事項，要求揭露並評估交易實質</label>`:''}`}
+  return `<p class="sm">應收帳款 412,000 千元。<b>選擇要寄發積極式函證的客戶</b>，超過執行重大性的個別重大項目應全數函證，其餘可隨機抽樣。</p>
+  ${quiz(st,[{id:'m',q:'函證由誰寄發、回函寄到哪？',o:['由森越會計部寄出，回函寄回森越','由會計師寄發，回函直接寄回會計師事務所','由森越業務親送客戶'],a:1,why:'會計師必須全程控制函證流程，否則證據可能被攔截或竄改，就失去「來自獨立第三方」的可靠性。'}],lk||sent)}
+  <div class="list">${rows}</div>${sent?'':`<div class="row"><button class="btn y" data-act="send" ${st.a.m==null?'disabled':''}>寄發函證</button><span class="mu sm">每封 1.5h</span></div>`}${after}`},
+  ready:st=>st.sent&&(!st.s[2]||st.d!=null)&&(!st.s[3]||st.alt!=null),
+  on(a,v,st){if(a==='s')st.s[v]=!st.s[v];if(a==='send')st.sent=1;if(a==='d')st.d=+v;if(a==='alt')st.alt=+v;if(a==='rpt')st.rpt=!st.rpt},
+  submit(st){let p=0;if(st.a.m===1)p++;const pm=curMat().pm;if(AR.every((r,i)=>r[1]<pm||i===6||st.s[i]))p++;if(st.s[2]&&st.d===1){p++;addFind('ret')}if(st.s[3]&&st.alt===1)p++;if(st.s[1]&&st.rpt){p++;addFind('rpt')}if(st.s[6])p++;return Math.min(6,p)},
+  cost:st=>10+Object.values(st.s||{}).filter(Boolean).length*1.5+(st.s?.[6]?8:0)},
+ {id:'C4',wp:'C-4',ph:2,st:'treas',t:'銀行函證與搜尋未入帳負債',max:6,hrs:18,notes:['ch6','ch7'],
+  ui(st,lk){st.u=st.u||{};const D=[['116/1/05','台電 12 月電費',860,0,'12 月已估列應付費用'],['116/1/08','協力廠 精工加工費',2100,1,'驗收單 115/12/22，12 月份完工，未估列'],['116/1/12','116 年 1 月廠房租金',420,0,'屬 116 年 1 月費用'],['116/1/15','115 年度年終獎金',9800,0,'已估列應付薪資'],['116/1/18','機台維修（1/16 叫修）',350,0,'屬 116 年 1 月費用']];
+  return `<p class="sm">銀行函證回函到了，另外抽查 116 年 1 月的付款，<b>由期後付款回頭找 12/31 前已發生卻沒入帳的負債</b>（完整性）。</p>${quiz(st,QC4,lk)}
+  <h3>116 年 1 月付款明細：哪些是 12/31 未入帳負債？</h3><div class="list">${D.map((d,i)=>`<label class="li" style="${lk?(d[3]?(st.u[i]?'background:var(--ok2)':'background:var(--red2)'):(st.u[i]?'background:var(--red2)':'')):''}"><input type="checkbox" id="c4-${i}" data-act="u" data-v="${i}" ${st.u[i]?'checked':''} ${lk?'disabled':''}><span>${d[1]}<small>付款 ${d[0]}${lk?' · '+d[4]:''}</small></span><span class="st">${fmt(d[2])}</span></label>`).join('')}</div>
+  <div class="key"><b class="h">為什麼從期後付款找？</b>測完整性要從「可能沒入帳」的來源出發（期後付款、驗收單、供應商對帳單），而不是從已入帳的應付明細出發。</div>`},
+  ready:st=>quizReady(st,QC4),
+  on(a,v,st){if(a==='u')st.u[v]=!st.u[v]},
+  submit(st){let p=quizPts(st,QC4);if(st.a.b===1)addFind('pledge');const t=[0,1,0,0,0];t.forEach((x,i)=>{if(!!st.u[i]===!!x)p++});if(st.u[1])addFind('unrec');return p}},
+ {id:'C5',wp:'C-5',ph:2,st:'it',t:'分錄測試（管理階層踰越控制）',max:4,hrs:10,notes:['ch7'],ext:1,
+  ui(st,lk){st.j=st.j||{};const J=[['JE-1231-099','12/31 23:48','財務長 周志遠','借 應收帳款／貸 銷貨收入',5000,'年度調整','無'],['JE-1231-041','12/31 10:12','會計 吳佳穎','借 折舊費用／貸 累計折舊',4380,'12 月折舊','系統折舊表'],['JE-1228-017','12/28（六）','會計主任 陳美玲','借 管理費用／貸 推銷費用',300,'費用重分類','簽呈'],['JE-1231-055','12/31 15:30','會計 吳佳穎','借 薪資費用／貸 應付薪資',9800,'年終獎金估列','董事會決議'],['JE-1130-088','11/30 09:05','會計 吳佳穎','借 預付費用／貸 現金',1200,'保險費','保單']];
+  const fu=st.fu;
+  return `<p class="sm">用資料分析工具從 ERP 匯出全年 18,640 筆分錄，篩選條件：手動分錄、期末最後幾天、非上班時間、整數金額、高階主管入帳、摘要模糊。剩下 5 筆。<b>勾出要追查的分錄</b>（每筆 3h）。<span class="ext">筆記外補充</span></p>
+  <div class="list">${J.map((j,i)=>`<label class="li" style="${fu&&i===0?'background:var(--red2)':''}"><input type="checkbox" id="c5-${i}" data-act="j" data-v="${i}" ${st.j[i]?'checked':''} ${fu||lk?'disabled':''}><span><b>${j[0]}</b> · ${j[1]} · ${j[2]}<small>${j[3]}・摘要「${j[5]}」・附件：${j[6]}</small>${fu&&st.j[i]?`<small style="color:var(--ink)">${i===0?'→ 追查：無出貨單、貨仍在倉庫。財務長說是客戶要求的「開帳單但未出貨」。':'→ 追查：有適當附件與核准，無異常。'}</small>`:''}</span><span class="st">${fmt(j[4])}</span></label>`).join('')}</div>
+  ${fu?(st.j[0]?quiz(st,QC5,lk):'<div class="warn">你沒有追查 JE-1231-099。它在非上班時間、由高階主管手動入帳、整數金額、摘要模糊又沒有附件，五個紅旗全中。</div>'):`<div class="row"><button class="btn y" data-act="fu" ${Object.values(st.j).some(Boolean)?'':'disabled'}>追查勾選的分錄</button></div>`}`},
+  ready:st=>st.fu&&(!st.j[0]||quizReady(st,QC5)),
+  on(a,v,st){if(a==='j')st.j[v]=!st.j[v];if(a==='fu')st.fu=1},
+  submit(st){let p=0;if(st.j[0]){p+=2;if(st.a.b===1){p+=2;addFind('bh')}}const fp=[1,2,3,4].filter(i=>st.j[i]).length;return Math.max(0,p-Math.max(0,fp-1))},
+  cost:st=>10+Object.values(st.j||{}).filter(Boolean).length*3},
+
+ {id:'D1',wp:'D-1',ph:3,st:'meet',t:'期後事項與律師函',max:4,hrs:12,notes:['ch3','std'],ext:1,
+  ui(st,lk){st.e=st.e||{};const E=[['116/2/10','客戶鼎泰電子聲請重整。其 115/12/31 應收 2,600；重整原因是 115 年下半年起持續虧損。',0,'財務困難在資產負債表日已存在，期後事項只是提供更多證據：屬「調整事項」（第一類），應補提減損 2,600。'],['116/2/20','倉庫 B 區火災，存貨損失約 8,000，保險理賠未定。',1,'火災發生在年度後，年底情況並不存在：屬「非調整事項」（第二類），重大者應揭露。'],['116/1/15','董事會決議發行公司債 300,000。',1,'年度後的新交易，不調整；金額重大，應揭露。'],['律師函','專利侵權訴訟：律師評估敗訴「有可能但非很有可能」，金額無法可靠估計。',1,'IAS 37：不符合「很有可能」不認列負債準備，但應揭露或有負債。律師函也是完整性證據（是否有未知訴訟）。']];const lab=['調整入帳','僅揭露','不需處理'];
+  return `<p class="sm">期後事項期間：資產負債表日 115/12/31 到查核報告日 116/3/8。查核人員要主動執行程序（詢問、閱讀董事會議事錄、期後帳務、律師函），找出影響財報的事項。</p><div class="list">${E.map((e,i)=>{const v=st.e[i];return `<div class="li"><span class="w">${e[0]}</span><span>${e[1]}<span class="chips" style="margin-top:6px">${lab.map((l,k)=>`<button class="chip ${v===k?(lk?(k===e[2]?'ok':'bad'):'on'):(lk&&k===e[2]?'ok':'')}" data-act="e" data-k="${i}" data-v="${k}" ${lk?'disabled':''}>${l}</button>`).join('')}</span>${lk?`<small>${e[3]}</small>`:''}</span><span></span></div>`}).join('')}</div>`},
+  ready:st=>Object.keys(st.e||{}).length===4,
+  on(a,v,st,el){if(a==='e')st.e[el.dataset.k]=+v},
+  submit(st){const ans=[0,1,1,1];let p=0;ans.forEach((a,i)=>{if(st.e[i]===a)p++});if(st.e[0]===0)addFind('bk');if(st.e[1]===1)addFind('fire');if(st.e[3]===1)addFind('suit');return p}},
+ {id:'D2',wp:'D-2',ph:3,st:'meet',t:'書面聲明與繼續經營',max:3,hrs:6,notes:['ch3','std'],
+  ui(st,lk){return quiz(st,QD2,lk)},ready:st=>quizReady(st,QD2),submit:st=>quizPts(st,QD2)},
+ {id:'D3',wp:'D-3',ph:3,st:'war',t:'彙總未更正錯報與出具查核報告',max:5,hrs:14,notes:['ch3','std','ch6'],
+  ui(st,lk){const m=curMat();const F=Object.keys(S.found).filter(k=>ISSUES[k].amt);const refuse=['obs','ret'];
+  const booked=k=>!refuse.includes(k)||(k==='obs'&&st.gov);
+  const unc=F.filter(k=>st.req&&!booked(k)).reduce((s,k)=>s+ISSUES[k].amt,0);
+  const tot=F.reduce((s,k)=>s+ISSUES[k].amt,0);
+  st.unc=st.req?unc:tot;
+  const rows=F.map(k=>`<tr><td>${ISSUES[k].wp}</td><td>${ISSUES[k].d}<div class="mu" style="font-size:12px">${ISSUES[k].adj}</div></td><td class="n">${fmt(ISSUES[k].amt)}</td><td>${st.req?(booked(k)?'已調整':'<b class="up">拒絕</b>'):'—'}</td></tr>`).join('');
+  const OP=[['u','無保留意見'],['q','保留意見'],['a','否定意見'],['d','無法表示意見']];
+  const KM=[['rev','收入認列之截止與發生'],['inv','存貨之評價'],['ar','應收帳款之減損評估'],['cash','現金之存在'],['ppe','不動產廠房設備之折舊']];
+  return `<p class="sm">把查核發現的錯誤彙總在「未更正錯報彙總表」（SUM / SAD），與重大性比較（準則 450）。正數＝稅前淨利高估，千元。</p>
+  <div class="scroll"><table><thead><tr><th>底稿</th><th>錯報與建議調整分錄</th><th class="n">金額</th><th>管理階層</th></tr></thead><tbody>${rows||'<tr><td colspan="4" class="mu">沒有記錄到有金額的錯報。</td></tr>'}</tbody></table></div>
+  <div class="kpis"><div>已發現錯報合計<b>${fmt(tot)}</b></div><div class="${st.unc>=m.om?'':'hl'}">未更正錯報<b class="${st.unc>=m.om?'up':''}">${fmt(st.unc)}</b></div><div>整體重大性<b>${fmt(m.om)}</b></div></div>
+  ${st.req?`<div class="say"><b>財務長 周志遠</b>截止、寄銷品、未入帳負債、那筆年度調整、鼎泰的減損我們都調。可是 SP-80 跌價我們不同意，北辰的退貨也是小錢，這兩筆不調。</div>`:`<div class="row"><button class="btn y" data-act="req" ${lk?'disabled':''}>依準則 450 要求管理階層更正全部錯報</button></div>`}
+  ${st.req&&!st.gov&&unc>=m.om?`<div class="warn">拒絕調整的錯報合計 ${fmt(unc)} 千元，已達整體重大性 ${fmt(m.om)}。</div><div class="row"><button class="btn" data-act="gov" ${lk?'disabled':''}>與治理單位（審計委員會）溝通</button></div>`:''}
+  ${st.gov?`<div class="say"><b>審計委員會召集人 林文華（獨立董事）</b>SP-80 有停產證明又沒有訂單，請管理階層照會計師意見提列跌價。北辰的退貨 1,800 低於重大性，列入未更正錯報彙總表，並附在管理階層聲明書。</div>`:''}
+  ${st.req?`<h3>查核意見</h3><div class="chips">${OP.map(([k,l])=>`<button class="chip ${st.op===k?'on':''}" data-act="op" data-v="${k}" ${lk?'disabled':''}>${l}</button>`).join('')}</div>
+  <h3>關鍵查核事項（KAM，上市櫃公司適用，選 1–3 項）</h3><div class="chips">${KM.map(([k,l])=>`<button class="chip ${st.km?.[k]?'on':''}" data-act="km" data-v="${k}" ${lk?'disabled':''}>${l}</button>`).join('')}</div>`:''}
+  ${lk?`<div class="why">${st.opOk?'✓':'✗'} ${st.why}</div><h3>查核報告草稿</h3>${reportHTML(st)}`:''}`},
+  ready:st=>st.req&&st.op&&Object.values(st.km||{}).some(Boolean),
+  on(a,v,st){if(a==='req')st.req=1;if(a==='gov')st.gov=1;if(a==='op')st.op=v;if(a==='km'){st.km=st.km||{};st.km[v]=!st.km[v]}},
+  submit(st){const m=curMat();const right=st.unc>=m.om?'q':'u';st.opOk=st.op===right;st.why=right==='q'?`未更正錯報 ${fmt(st.unc)} 已達重大但不具廣泛性，應出具保留意見。若先與治理單位溝通，通常能促成調整。`:`未更正錯報 ${fmt(st.unc)} 低於整體重大性 ${fmt(m.om)}，且已取得足夠適切證據：無保留意見。否定意見用於重大且廣泛的錯報；無法表示意見用於範圍受限且可能影響重大且廣泛。`;let p=st.opOk?2:0;if(st.gov||st.unc<m.om)p++;const k=st.km||{};const good=['rev','inv','ar'].filter(x=>k[x]).length,bad=['cash','ppe'].filter(x=>k[x]).length;p+=Math.max(0,Math.min(2,good-bad));return Math.min(5,p)}}];
+const byId=Object.fromEntries(TASKS.map(t=>[t.id,t]));
+const MAXPTS=TASKS.reduce((s,t)=>s+t.max,0);
+
+const TAGS=[
+ {id:'T-0101',n:'伺服馬達 SM-200',dir:'帳→實',book:'清冊 320 台 × 20 = 6,400',res:'實盤 320 台，相符。',pos:[-17,0]},
+ {id:'T-0207',n:'線性滑軌 LR-35',dir:'帳→實',book:'清冊 1,150 支 × 12 = 13,800',res:'初盤 1,080 支；請盤點人員複盤後為 1,150 支，原為漏點一層。相符。',pos:[-7,0]},
+ {id:'T-0315',n:'主軸組 SP-80（積塵）',dir:'帳→實',book:'清冊 150 組 × 30 = 4,500',res:'實盤 150 組，數量相符。外箱積塵，標籤日期 2024/03。',pos:[-17,4]},
+ {id:'T-0420',n:'精密導螺桿（黃線區）',dir:'帳→實',book:'清冊 400 支 × 3 = 1,200',res:'數量相符，但貨架掛牌「凱岳科技 寄銷品」。',pos:[-7,8]},
+ {id:'T-0530',n:'收貨區未上架棧板',dir:'實→帳',book:'由實物追查清冊',res:'驗收單 12/31，已列在清冊第 88 行。完整性無誤。',pos:[0,13]},
+ {id:'T-0611',n:'控制器 CT-9',dir:'實→帳',book:'由實物追查清冊',res:'實物 800 台，清冊 800 台，相符。',pos:[-17,12]}];
+const AR=[['晶航科技',68500,''],['宏昇貿易',52300,'授信 180 天'],['北辰自動化',44800,''],['永碩機電',38600,''],['富岳工業',21400,''],['鼎泰電子',2600,''],['其他 312 戶（隨機抽 20 戶）',183800,'小額客戶，隨機選樣']];
+AR[0][3]='回函相符。';AR[1][3]='回函相符。客戶登記資料：董事長配偶持股 60%。';AR[2][3]='回函金額 43,000：「12/28 已退回 1,800 千元貨品」。';AR[3][3]='未回函。';AR[4][3]='回函相符。';AR[5][3]='回函相符。';AR[6][3]='20 封全數回函，無差異。';
+
+function curMat(){const m=S.mat;const b={pbt:120000,rev:1860000,ta:1735000}[m.base];const om=b*m.pct/100;return{om,pm:om*m.pm/100,tr:om*m.tr/100}}
+
+function reportHTML(st){const op=st.op;const H={u:'查核意見',q:'保留意見',a:'否定意見',d:'無法表示意見'}[op];const KN={rev:['收入認列之截止與發生','森越銷貨以控制移轉時點認列，年底前後出貨量大且有高階主管手動調整分錄。本會計師測試出貨截止、追查期末手動分錄，並評估「開帳單但未出貨」交易是否符合認列條件。'],inv:['存貨之評價','存貨金額重大，部分型號停產且庫齡長，淨變現價值涉及管理階層判斷。本會計師觀察存貨盤點、取得庫齡與在手訂單資料，並重新計算備抵存貨跌價。'],ar:['應收帳款之減損評估','應收帳款大幅成長且信用核准控制有偏差。本會計師執行函證、檢查期後收款，並評估預期信用損失模型之假設。'],cash:['現金之存在',''],ppe:['不動產廠房設備之折舊','']};
+ const ks=Object.keys(st.km||{}).filter(k=>st.km[k]);
+ const body=op==='u'?'依本會計師之意見，上開財務報表在所有重大方面係依照證券發行人財務報告編製準則暨經金融監督管理委員會認可並發布生效之國際財務報導準則編製，足以允當表達森越精密工業股份有限公司民國一一五年十二月三十一日之財務狀況，暨民國一一五年度之財務績效及現金流量。':op==='q'?'依本會計師之意見，除保留意見之基礎段所述事項之影響外，上開財務報表在所有重大方面係依照證券發行人財務報告編製準則暨經金融監督管理委員會認可並發布生效之國際財務報導準則編製，足以允當表達……':op==='a'?'依本會計師之意見，由於否定意見之基礎段所述事項之影響重大且廣泛，上開財務報表未依照……編製，致無法允當表達……':'由於無法表示意見之基礎段所述事項之可能影響重大且廣泛，本會計師無法取得足夠及適切之查核證據以作為表示查核意見之基礎，因此本會計師對上開財務報表不表示意見。';
+ const basis=op==='q'?`<h5>保留意見之基礎</h5><p>森越公司未對停產型號主軸組 SP-80 提列存貨跌價損失。依本會計師之查核，該存貨淨變現價值趨近於零，若予調整，民國一一五年十二月三十一日之存貨將減少新臺幣 4,500 千元，本年度稅前淨利將減少同額。本會計師係依照會計師查核簽證財務報表規則及審計準則執行查核工作……本會計師相信已取得足夠及適切之查核證據，以作為表示保留意見之基礎。</p>`:`<h5>${H}之基礎</h5><p>本會計師係依照會計師查核簽證財務報表規則及審計準則執行查核工作。本會計師於該等準則下之責任將於會計師查核財務報表之責任段進一步說明。本會計師所隸屬事務所受獨立性規範之人員已依會計師職業道德規範，與森越公司保持超然獨立，並履行該規範之其他責任。本會計師相信已取得足夠及適切之查核證據，以作為表示查核意見之基礎。</p>`;
+ return `<div class="report"><h4>會計師查核報告</h4><p>森越精密工業股份有限公司 公鑒：</p><h5>${H}</h5><p>森越精密工業股份有限公司民國一一五年十二月三十一日之資產負債表，暨民國一一五年一月一日至十二月三十一日之綜合損益表、權益變動表、現金流量表，以及財務報表附註（包括重大會計政策彙總），業經本會計師查核竣事。</p><p>${body}</p>${basis}${op!=='d'&&ks.length?`<h5>關鍵查核事項</h5><p>關鍵查核事項係指依本會計師之專業判斷，對森越公司民國一一五年度財務報表之查核最為重要之事項。該等事項已於查核財務報表整體及形成查核意見之過程中予以因應，本會計師並不對該等事項單獨表示意見。</p>${ks.map((k,i)=>`<p><b>${'一二三四五'[i]}、${KN[k][0]}</b><br>${KN[k][1]||'（此項目風險不高，不適合列為關鍵查核事項。）'}</p>`).join('')}`:''}<h5>管理階層與治理單位對財務報表之責任</h5><p>……</p><h5>會計師查核財務報表之責任</h5><p>……</p><p style="text-align:right">晨衡聯合會計師事務所<br>會計師 陳○○、吳○○<br>中華民國一一六年三月八日</p></div>`}
+
+/* ============ flow ============ */
+const phaseOpen=p=>TASKS.filter(t=>t.ph<p).every(t=>S.done[t.id]);
+const curPhase=()=>{for(let p=0;p<4;p++)if(!TASKS.filter(t=>t.ph===p).every(t=>S.done[t.id]))return p;return 4};
+const score=()=>Object.values(S.pts).reduce((a,b)=>a+b,0);
+
+function renderTop(){const cp=curPhase();$('#steps').innerHTML=PH.map((p,i)=>`<div class="${i===cp?'on':i<cp?'ok':''}"><i>${i<cp?'✓':['I','II','III','IV'][i]}</i><span>${p}</span></div>`).join('');
+ const h=S.hours,b=S.budget;const doneN=Object.keys(S.done).length;
+ $('#meters').innerHTML=`<div class="m">時數 ${fmt(h)} / ${b}<b>${h>b?'超支 '+fmt(h-b)+'h':'剩 '+fmt(b-h)+'h'}</b><div class="bar"><i class="${h>b?'over':''}" style="width:${Math.min(100,h/b*100)}%"></i></div></div><div class="m">查核品質<b>${doneN?Math.round(score()/TASKS.filter(t=>S.done[t.id]).reduce((s,t)=>s+t.max,0)*100)+'%':'—'}</b><div class="bar"><i style="width:${doneN/TASKS.length*100}%"></i></div></div><div class="m">發現事項<b>${Object.keys(S.found).length} 項</b>底稿 ${doneN}/${TASKS.length}</div>`}
+
+function renderPane(){document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===S.tab));const P=$('#pane');
+ if(S.tab==='index'){P.innerHTML=`<h2>工作底稿索引</h2><p class="sm mu">依查核四階段排列。前一階段全部完成後，下一階段才會開放。</p>${PH.map((p,i)=>`<h3>${['I','II','III','IV'][i]}　${p}</h3><div class="list">${TASKS.filter(t=>t.ph===i).map(t=>{const lock=!phaseOpen(t.ph);return `<button class="li ${lock?'lock':''} ${S.cur===t.id?'cur':''}" data-go="${t.id}" ${lock?'disabled':''}><span class="w">${t.wp}</span><span>${t.t}<small>${ST[t.st]}${t.ext?' · 筆記外補充':''}</small></span><span class="st">${S.done[t.id]?`✓ ${S.pts[t.id]}/${t.max}`:lock?'未開放':'待辦'}</span></button>`}).join('')}</div>`).join('')}${finalBox()}<div class="row"><button class="btn g" id="reset">重新開始案件</button></div>`;return}
+ if(S.tab==='find'){const ks=Object.keys(S.found);P.innerHTML=`<h2>發現事項</h2><p class="sm mu">查核過程中記錄的錯報、揭露與控制缺失。金額單位千元，正數＝稅前淨利高估。</p>${ks.length?`<div class="list">${ks.map(k=>`<div class="li"><span class="w">${ISSUES[k].wp}</span><span>${ISSUES[k].d}<small>${ISSUES[k].adj}</small></span><span class="st">${ISSUES[k].amt?fmt(ISSUES[k].amt):'揭露/控制'}</span></div>`).join('')}</div>`:'<div class="box mu sm">還沒有發現事項。開始執行查核程序後會累積在這裡。</div>'}`;return}
+ const t=byId[S.cur];const st=T(t.id);const lk=!!S.done[t.id];const lock=!phaseOpen(t.ph);
+ P.innerHTML=`<div class="wp"><b>${t.wp}</b> ${['I','II','III','IV'][t.ph]} ${PH[t.ph]} · ${ST[t.st]}${t.ext?'<span class="ext">筆記外補充</span>':''}</div><h2>${t.t}</h2>
+ ${lock?`<div class="warn">請先完成「${PH[t.ph-1]}」階段的所有底稿。</div>`:t.ui(st,lk)}
+ ${lock?'':lk?`<div class="done"><b>✓ 底稿已覆核</b>　得分 ${S.pts[t.id]} / ${t.max}　·　使用 ${fmt(st.h||0)} 小時</div>${nextBtn()}`:`<div class="row"><button class="btn y" data-act="submit" ${t.ready(st)?'':'disabled'}>完成並送覆核</button><span class="mu sm">預估 ${Math.round(t.cost?t.cost(st):t.hrs)} 小時</span></div>`}
+ <div class="notes">相關筆記：${t.notes.map(k=>`<a href="${NOTES[k][1]}">${NOTES[k][0]}</a>`).join(' · ')} · <a href="${NOTES.bank[1]}">${NOTES.bank[0]}</a></div>`}
+function nextBtn(){const n=TASKS.find(t=>!S.done[t.id]&&phaseOpen(t.ph));return n?`<div class="row"><button class="btn" data-go="${n.id}">下一份底稿：${n.wp} ${n.t} →</button></div>`:`<div class="row"><button class="btn" data-tab="index">查看案件總結 →</button></div>`}
+function finalBox(){if(Object.keys(S.done).length<TASKS.length)return '';const miss=Object.keys(ISSUES).filter(k=>!S.found[k]);const sc=Math.round(score()/MAXPTS*100);const over=Math.max(0,S.hours-S.budget);const grade=sc>=85&&over<=40?'A　可升任經理':sc>=70?'B　表現穩定':sc>=50?'C　需要加強覆核':'D　案件品質複核未通過';
+ return `<h3>案件品質複核（EQR）</h3><div class="kpis"><div class="hl">查核品質<b>${sc}%</b>${score()}/${MAXPTS} 分</div><div>總時數<b>${fmt(S.hours)}h</b>${over?'超支 '+fmt(over)+'h':'在預算內'}</div><div>評等<b>${grade.split('　')[0]}</b>${grade.split('　')[1]}</div></div>${miss.length?`<p class="sm">複核人員發現你遺漏的事項：</p><div class="list">${miss.map(k=>`<div class="li"><span class="w">${ISSUES[k].wp}</span><span>${ISSUES[k].d}</span><span class="st">${ISSUES[k].amt?fmt(ISSUES[k].amt):'揭露/控制'}</span></div>`).join('')}</div>`:'<div class="done"><b>沒有遺漏任何預設的問題。</b></div>'}`}
+
+function submitTask(t){const st=T(t.id);const p=t.submit(st);S.pts[t.id]=p;const h=Math.round(t.cost?t.cost(st):t.hrs);st.h=h;S.hours+=h;S.done[t.id]=1;save();renderAll();sendTeamHome()}
+function go(id){S.cur=id;S.tab='task';save();renderAll();const t=byId[id];focusZone(t.st);sendTeam(t.st)}
+function renderAll(){renderTop();renderPane();updateMarkers()}
+
+$('#tabs').onclick=e=>{const b=e.target.closest('[data-tab]');if(b){S.tab=b.dataset.tab;save();renderPane()}};
+$('#pane').addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g){go(g.dataset.go);return}const tb=e.target.closest('[data-tab]');if(tb){S.tab=tb.dataset.tab;renderPane();return}if(e.target.id==='reset'){S=fresh();save();renderAll();sendTeamHome();return}
+ const el=e.target.closest('[data-act]');if(!el||el.disabled||el.type==='range')return;const t=byId[S.cur];const st=T(t.id);const a=el.dataset.act,v=el.dataset.v;
+ if(a==='submit'){submitTask(t);return}
+ if(a==='pick'){st.a[el.dataset.k]=+v}else t.on?.(a,v,st,el);
+ save();const y=$('#pane').scrollTop;renderPane();renderTop();$('#pane').scrollTop=y});
+$('#pane').addEventListener('input',e=>{const el=e.target;if(el.dataset.act==='pct'){S.mat.pct=+el.value;const l=$('#a3-l');if(l)l.textContent='比率 '+el.value+'%'}});
+$('#pane').addEventListener('change',e=>{if(e.target.dataset.act==='pct'){save();const y=$('#pane').scrollTop;renderPane();$('#pane').scrollTop=y;const r=$('#a3-pct');r&&r.focus()}});
+
+/* ============ 3D floor ============ */
+const ZN={war:[-22,-16,-10,-6,0xffe39a],meet:[-9,-16,1,-6,0xdfe4ea],acct:[2,-16,14,-6,0xe2e8f1],it:[15,-16,22,-6,0xcfd6e0],treas:[15,-4,22,4,0xeee4d1],wh:[-22,-4,4,16,0xd8d3c8],dock:[6,6,22,16,0xc9ced5]};
+let R=null;
+function initScene(){
+ if(!window.THREE){$('#loading').textContent='3D 模型載入失敗，仍可從右側底稿進行查核。';return}
+ $('#loading').remove();
+ const stage=$('#stage');const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(2,devicePixelRatio));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;stage.prepend(renderer.domElement);
+ const scene=new THREE.Scene();
+ const cam=new THREE.OrthographicCamera(-1,1,1,-1,-200,400);const OFF=new THREE.Vector3(30,32,30);
+ const view={tx:0,tz:0,zoom:1,gx:0,gz:0,gzoom:1};
+ const hemi=new THREE.HemisphereLight(0xffffff,0x8a8f99,.75);scene.add(hemi);
+ const sun=new THREE.DirectionalLight(0xffffff,.85);sun.position.set(18,34,10);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-34,right:34,top:34,bottom:-34,near:1,far:90});sun.shadow.bias=-.0008;scene.add(sun);
+ const M={};const mat=c=>M[c]||(M[c]=new THREE.MeshStandardMaterial({color:c,roughness:.85,metalness:0}));
+ const pick=[];
+ function box(w,h,d,c,x,y,z,parent=scene,cast=true){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(c));m.position.set(x,y+h/2,z);m.castShadow=cast;m.receiveShadow=true;parent.add(m);return m}
+ function cyl(r1,r2,h,c,x,y,z,parent=scene,seg=16){const m=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,h,seg),mat(c));m.position.set(x,y+h/2,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
+ const ground=box(52,.4,40,0xbfb9ad,0,-.4,0,scene,false);
+ for(const k in ZN){const [x0,z0,x1,z1,c]=ZN[k];const f=box(x1-x0,.12,z1-z0,c,(x0+x1)/2,0,(z0+z1)/2,scene,false);f.userData.zone=k;pick.push(f);
+  const wc=0xf3f1ec,H=k==='wh'||k==='dock'?3.2:2.2;box(x1-x0,H,.25,wc,(x0+x1)/2,0,z0);box(.25,H,z1-z0,wc,x0,0,(z0+z1)/2);box(x1-x0,.35,.2,wc,(x0+x1)/2,0,z1);box(.2,.35,z1-z0,wc,x1,0,(z0+z1)/2)}
+ // lobby
+ box(3,1,1,0x3c4a5c,10,0,-1);for(const [x,z] of [[7,2],[13,2],[7,-3],[13,-3]]){cyl(.35,.3,.6,0x8c7a66,x,0,z);const s=new THREE.Mesh(new THREE.IcosahedronGeometry(.7,0),mat(0x5f9466));s.position.set(x,1.2,z);s.castShadow=true;scene.add(s)}
+ function desk(x,z,ry=0,mon=true){const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=ry;scene.add(g);box(1.8,.08,.9,0xd9c3a0,0,.72,0,g);for(const [a,b] of [[-.8,-.38],[.8,-.38],[-.8,.38],[.8,.38]])box(.07,.72,.07,0x3c4a5c,a,0,b,g);if(mon){box(.8,.5,.06,0x1b222b,0,.95,-.25,g);box(.08,.18,.08,0x1b222b,0,.8,-.25,g)}box(.55,.5,.55,0x3c4a5c,0,0,.75,g);return g}
+ // war room: long table + laptops + whiteboard
+ box(8,.1,2.2,0xf5f5f2,-16,.72,-11);for(const x of [-19.5,-12.5])box(.12,.72,2,0x101418,x,0,-11);for(let i=0;i<5;i++){const lx=-19+i*1.6;box(.6,.04,.4,0x2a323c,lx,.82,-10.6);const sc=box(.6,.4,.03,0x2a323c,lx,.86,-10.8);sc.rotation.x=-.25;box(.5,.5,.5,0x101418,lx,0,-9.6)}
+ box(5,2,.1,0xffffff,-16,.6,-15.7);box(1.4,.9,.02,0xffd84a,-17.4,1.1,-15.62);box(1.4,.9,.02,0xffd84a,-15.6,1.1,-15.62);box(1.2,1.5,.02,0xe8251a,-13.9,.9,-15.62);
+ for(let i=0;i<6;i++)box(.35,.5,.3,[0x101418,0xffd84a,0x3c4a5c][i%3],-21+i*.4,0,-15.4);
+ // meeting room
+ const tb=cyl(2.4,2.4,.1,0xc7ad86,-4,.72,-11,scene,32);tb.scale.z=.55;cyl(.3,.4,.72,0x3c4a5c,-4,0,-11);for(let i=0;i<8;i++){const a=i/8*Math.PI*2;box(.55,.5,.55,0x5b6573,-4+Math.cos(a)*3.1,0,-11+Math.sin(a)*1.9)}box(3,1.7,.1,0x1b222b,-4,.9,-15.7);
+ // accounting dept
+ for(let r=0;r<2;r++)for(let c=0;c<3;c++)desk(4.5+c*3.6,-12.5+r*3.6);for(let i=0;i<4;i++)box(.9,1.5,.7,0x8995a6,3+i*1,0,-15.4);
+ // IT room
+ const leds=[];for(let i=0;i<4;i++){const x=16.5+(i%2)*3,z=-14+Math.floor(i/2)*3.4;box(1.1,2.4,.9,0x1b222b,x,0,z);for(let j=0;j<6;j++){const l=box(.12,.06,.02,j%3?0x3ddc84:0xffd84a,x-.35+(j%3)*.18,.5+Math.floor(j/3)*.9,z+.46,scene,false);l.material=new THREE.MeshStandardMaterial({color:l.material.color,emissive:l.material.color,emissiveIntensity:.8});leds.push(l)}}
+ desk(19,-8.2,Math.PI);
+ // treasury
+ box(1.6,1.8,1.4,0x3c4a5c,20.5,0,-2.6);cyl(.25,.25,.1,0xd8dde3,20.5,1.1,-1.85).rotation.x=Math.PI/2;desk(17.6,0.4);box(.6,.05,.45,0xffffff,17.4,.8,.4);
+ // warehouse racks
+ const RACKS={};const rack=(x,z,id,kind)=>{const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);const L=7;for(const dx of [-L/2,0,L/2])for(const dz of [-.55,.55])box(.12,3,.12,0x2f5d8a,dx,0,dz,g);for(const y of [.1,1.1,2.1])box(L,.08,1.3,0xe8812a,0,y,0,g);
+  const cols=kind==='dust'?[0x9b968c,0xa8a296]:kind==='cons'?[0x6d8fb3,0x7da0c2]:[0xc9a16b,0xb88c55,0xd8b07a];let s=x*7+z*13+5;for(const y of [.18,1.18,2.18])for(let i=0;i<5;i++){s=s*16807%2147483647;if(s%7===0)continue;box(1.1,.75,.95,cols[s%cols.length],-2.8+i*1.4,y,0,g)}
+  if(id)RACKS[id]=g;return g};
+ rack(-17,0,'T-0101');rack(-7,0,'T-0207');rack(-17,4,'T-0315','dust');rack(-7,4);rack(-17,8);rack(-7,8,'T-0420','cons');rack(-17,12,'T-0611');rack(-7,12);
+ for(const [dx,dz,w,d] of [[0,-1.1,8,.12],[0,1.1,8,.12],[-4,0,.12,2.3],[4,0,.12,2.3]])box(w,.02,d,0xffd84a,-7+dx,0,8+dz,scene,false);
+ const pal=new THREE.Group();pal.position.set(0,0,13);scene.add(pal);box(1.4,.15,1.2,0xa07a4c,0,0,0,pal);box(1.2,.9,1,0xc9a16b,0,.15,0,pal);RACKS['T-0530']=pal;
+ // forklift
+ const fk=new THREE.Group();scene.add(fk);box(1.2,.6,1.8,0xffd84a,0,.25,0,fk);box(1,.9,.9,0x101418,0,.85,.25,fk);box(.08,2,.08,0x3c4a5c,-.4,.2,-1,fk);box(.08,2,.08,0x3c4a5c,.4,.2,-1,fk);box(.15,.05,1,0x3c4a5c,-.3,.3,-1.5,fk);box(.15,.05,1,0x3c4a5c,.3,.3,-1.5,fk);for(const [a,b] of [[-.62,.55],[.62,.55],[-.62,-.55],[.62,-.55]]){const w=cyl(.25,.25,.2,0x101418,a,.0,b,fk);w.rotation.z=Math.PI/2;w.position.y=.25}
+ // dock: truck & pallets
+ const truck=new THREE.Group();scene.add(truck);box(2.4,2.6,6,0xf3f1ec,0,.5,0,truck);box(2.4,1.8,1.8,0x2f5d8a,0,.5,4,truck);box(2.2,.6,.05,0x9fc3e0,0,1.6,4.92,truck);for(const z of [-2,1.5,4]){for(const x of [-1.2,1.2]){const w=cyl(.45,.45,.3,0x101418,x,0,z,truck);w.rotation.z=Math.PI/2;w.position.y=.45}}truck.position.set(18,0,11);truck.rotation.y=Math.PI/2;
+ for(let i=0;i<5;i++){box(1.2,.15,1,0xa07a4c,8+i*1.6,0,9);if(i%2===0)box(1,.8,.9,0xc9a16b,8+i*1.6,.15,9)}box(.4,3,4,0x3c4a5c,6.3,0,11);
+ // people
+ const people=[];
+ function person(body,hair,x,z,role){const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);const lg=[box(.18,.55,.2,0x1b222b,-.12,0,0,g),box(.18,.55,.2,0x1b222b,.12,0,0,g)];cyl(.3,.26,.75,body,0,.55,0,g,12);const hd=new THREE.Mesh(new THREE.SphereGeometry(.24,14,10),mat(0xf0c8a0));hd.position.y=1.55;hd.castShadow=true;g.add(hd);const hr=new THREE.Mesh(new THREE.SphereGeometry(.25,14,10,0,Math.PI*2,0,Math.PI/2),mat(hair));hr.position.y=1.58;g.add(hr);
+  const p={g,lg,tx:x,tz:z,home:[x,z],role,ph:Math.random()*6,speed:role==='team'?5:2.2,wait:0};people.push(p);return p}
+ const team=[person(0x101418,0x2b2118,-19,-9.6,'team'),person(0x3c4a5c,0x111111,-17.4,-9.6,'team'),person(0xffd84a,0x111111,-15.8,-9.6,'team'),person(0x8995a6,0x5a3b22,-14.2,-9.6,'team')];
+ const ring=new THREE.Mesh(new THREE.RingGeometry(.45,.6,24),new THREE.MeshBasicMaterial({color:0xffd84a}));ring.rotation.x=-Math.PI/2;ring.position.y=.14;team[2].g.add(ring);
+ const wander=[[0x6a9a8a,'acct'],[0x6a9a8a,'acct'],[0xc96b4a,'wh'],[0xff8a1f,'wh'],[0xff8a1f,'dock'],[0x7a6aa0,'it'],[0xb8875a,'treas'],[0x5b6573,'meet']];
+ wander.forEach(([c,z])=>{const [x0,z0,x1,z1]=ZN[z];const p=person(c,0x2b2118,(x0+x1)/2,(z0+z1)/2,'npc');p.zone=z});
+ // zone anchors for markers
+ const ANCH={};for(const k in ZN){const [x0,z0,x1,z1]=ZN[k];ANCH[k]=new THREE.Vector3((x0+x1)/2,k==='wh'?3.8:3,(z0+z1)/2)}
+ ANCH.wh.set(-3,3.8,2);ANCH.dock.set(12,3.8,12);
+ const lbls=$('#lbls');lbls.innerHTML=Object.keys(ZN).map(k=>`<button class="mk" data-z="${k}">${ST[k]}<em></em></button>`).join('')+TAGS.map(t=>`<span class="tg" data-tg="${t.id}" hidden>${t.id}</span>`).join('');
+ lbls.addEventListener('click',e=>{const b=e.target.closest('[data-z]');if(b)openZone(b.dataset.z)});
+ // camera & interaction
+ function layout(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);const vs=w<600?40:34;const a=w/h;cam.left=-vs*a/2;cam.right=vs*a/2;cam.top=vs/2;cam.bottom=-vs/2;cam.updateProjectionMatrix()}
+ const ro=new ResizeObserver(layout);ro.observe(stage);layout();
+ let drag=null;const el=renderer.domElement;
+ el.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,moved:0};el.setPointerCapture(e.pointerId)});
+ el.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.moved+=Math.abs(dx)+Math.abs(dy);drag.x=e.clientX;drag.y=e.clientY;const u=(cam.top-cam.bottom)/stage.clientHeight/view.zoom;const rx=dx*u,ry=dy*u*1.6;view.gx+=(-rx-ry)/Math.SQRT2;view.gz+=(rx-ry)/Math.SQRT2;view.gx=Math.max(-24,Math.min(24,view.gx));view.gz=Math.max(-18,Math.min(18,view.gz))});
+ el.addEventListener('pointerup',e=>{if(drag&&drag.moved<6){const r=el.getBoundingClientRect();const v=new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);const rc=new THREE.Raycaster();rc.setFromCamera(v,cam);const hit=rc.intersectObjects(pick)[0];if(hit)openZone(hit.object.userData.zone)}drag=null});
+ el.addEventListener('wheel',e=>{e.preventDefault();view.gzoom=Math.max(.7,Math.min(3,view.gzoom*(e.deltaY<0?1.12:.89)))},{passive:false});
+ $('#zin').onclick=()=>view.gzoom=Math.min(3,view.gzoom*1.25);$('#zout').onclick=()=>view.gzoom=Math.max(.7,view.gzoom/1.25);$('#zhome').onclick=()=>{view.gx=0;view.gz=0;view.gzoom=1};
+ // theme
+ function theme(){const t=document.documentElement.dataset.theme;const dark=t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches;scene.background=new THREE.Color(dark?0x101418:0xf4f5f7);ground.material.color.set(dark?0x2a2f36:0xbfb9ad);hemi.intensity=dark?.45:.75;sun.intensity=dark?.55:.85}
+ theme();new MutationObserver(theme).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',theme);
+ const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const fkPath=[[-12,-2],[-12,14],[-2,14],[-2,-2]];let fkI=0;fk.position.set(-12,0,-2);
+ const arrow=new THREE.Mesh(new THREE.ConeGeometry(.45,.9,4),new THREE.MeshStandardMaterial({color:0xffd84a,emissive:0xffd84a,emissiveIntensity:.4}));arrow.rotation.x=Math.PI;arrow.visible=false;scene.add(arrow);const clock=new THREE.Clock();
+ function walkTo(p,x,z){p.tx=x;p.tz=z}
+ function tick(){const dt=Math.min(.05,clock.getDelta());const t=clock.elapsedTime;
+  view.tx+=(view.gx-view.tx)*.12;view.tz+=(view.gz-view.tz)*.12;view.zoom+=(view.gzoom-view.zoom)*.12;cam.zoom=view.zoom;cam.updateProjectionMatrix();cam.position.set(view.tx+OFF.x,OFF.y,view.tz+OFF.z);cam.lookAt(view.tx,0,view.tz);
+  for(const p of people){const dx=p.tx-p.g.position.x,dz=p.tz-p.g.position.z,d=Math.hypot(dx,dz);
+   if(d>.08){const s=Math.min(d,p.speed*dt);p.g.position.x+=dx/d*s;p.g.position.z+=dz/d*s;p.g.rotation.y=Math.atan2(dx,dz);p.ph+=dt*10;p.lg[0].rotation.x=Math.sin(p.ph)*.5;p.lg[1].rotation.x=-Math.sin(p.ph)*.5;p.g.position.y=Math.abs(Math.sin(p.ph))*.06}
+   else{p.lg[0].rotation.x=p.lg[1].rotation.x=0;p.g.position.y=0;if(p.role==='npc'&&!reduce){p.wait-=dt;if(p.wait<0){const [x0,z0,x1,z1]=ZN[p.zone];walkTo(p,x0+1.2+Math.random()*(x1-x0-2.4),z0+1.5+Math.random()*(z1-z0-3));p.wait=2+Math.random()*5}}}}
+  if(!reduce){const [tx,tz]=fkPath[fkI];const dx=tx-fk.position.x,dz=tz-fk.position.z,d=Math.hypot(dx,dz);if(d<.1)fkI=(fkI+1)%fkPath.length;else{const s=Math.min(d,3*dt);fk.position.x+=dx/d*s;fk.position.z+=dz/d*s;fk.rotation.y=Math.atan2(dx,dz)+Math.PI}
+   leds.forEach((l,i)=>l.material.emissiveIntensity=(Math.sin(t*4+i*1.7)>0)?1:.15)}
+  if(arrow.visible)arrow.position.y=4.3+Math.sin(t*4)*.2;
+  renderer.render(scene,cam);placeLabels();requestAnimationFrame(tick)}
+ function placeLabels(){const w=stage.clientWidth,h=stage.clientHeight;const v=new THREE.Vector3();
+  lbls.querySelectorAll('[data-z]').forEach(b=>{v.copy(ANCH[b.dataset.z]).project(cam);b.style.left=((v.x+1)/2*w)+'px';b.style.top=((1-v.y)/2*h)+'px'});
+  const showTags=S.cur==='C1'&&S.tab==='task';lbls.querySelectorAll('[data-tg]').forEach(s=>{s.hidden=!showTags;if(!showTags)return;const t=TAGS.find(x=>x.id===s.dataset.tg);v.set(t.pos[0],3.6,t.pos[1]).project(cam);s.style.left=((v.x+1)/2*w)+'px';s.style.top=((1-v.y)/2*h)+'px';s.classList.toggle('hot',S.sel===t.id)})}
+ R={focusZone(k){const a=ANCH[k];view.gx=a.x;view.gz=a.z;view.gzoom=1.6},
+  focusTag(id){const t=TAGS.find(x=>x.id===id);view.gx=t.pos[0];view.gz=t.pos[1];view.gzoom=2.1;arrow.position.set(t.pos[0],4.3,t.pos[1]);arrow.visible=true;R.sendTo(t.pos[0]+(t.pos[0]>-2?-1.5:4.2),t.pos[1]+1.6)},
+  sendTo(x,z){[team[2],team[3]].forEach((p,i)=>walkTo(p,x+i*.9,z+i*.4))},
+  sendTeam(k){const [x0,z0,x1,z1]=ZN[k];const cx=(x0+x1)/2,cz=(z0+z1)/2;const spot={wh:[-12,6],dock:[11,8],treas:[18,1.5],it:[18,-9.5],acct:[8,-8.5],meet:[-4,-8.2],war:[-16,-9.6]}[k]||[cx,cz];team.forEach((p,i)=>{if(k!=='war'&&i<2&&k!=='meet'){walkTo(p,p.home[0],p.home[1]);return}walkTo(p,spot[0]+(i%2)*1.1-.5,spot[1]+Math.floor(i/2)*.9)});arrow.visible=false},
+  home(){team.forEach(p=>walkTo(p,p.home[0],p.home[1]));arrow.visible=false}};
+ tick();updateMarkers();if(S.cur)R.sendTeam(byId[S.cur].st);
+}
+function focusZone(k){R&&R.focusZone(k)}function focusTag(id){R&&R.focusTag(id)}function sendTeam(k){R&&R.sendTeam(k)}function sendTeamHome(){R&&R.home()}
+function openZone(k){const open=TASKS.filter(t=>t.st===k&&!S.done[t.id]&&phaseOpen(t.ph));const any=TASKS.filter(t=>t.st===k);const t=open[0]||any.find(t=>!S.done[t.id])||any[any.length-1];if(t)go(t.id)}
+function updateMarkers(){document.querySelectorAll('#lbls [data-z]').forEach(b=>{const k=b.dataset.z;const open=TASKS.filter(t=>t.st===k&&!S.done[t.id]&&phaseOpen(t.ph)).length;const left=TASKS.filter(t=>t.st===k&&!S.done[t.id]).length;const em=b.querySelector('em');em.textContent=open?open:left?'—':'✓';em.className=open?'':left?'lock':'none';b.classList.toggle('act',byId[S.cur]?.st===k)})}
+
+renderAll();
+if(document.readyState==='complete')initScene();else addEventListener('load',initScene);
+}
+</script>
+</body>
+</html>
