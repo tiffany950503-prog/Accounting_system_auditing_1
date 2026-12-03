@@ -37,3 +37,9 @@
 內容對應 Arens《Auditing and Assurance Services》18e 與我國審計準則（240、315、450、500、520、560、570、580、700、701、705）。標示「筆記外補充」的底稿是互動筆記（Ch3–Ch7）以外、但實務上很重要的內容。
 
 情境、公司、人名與數字皆為虛構，僅供教學使用。
+
+## 企畫書與維護
+
+- 企畫書與教授討論重點：https://claude.ai/artifact/MVZNDggmhvzqZAFB9MmTXa
+- 更新日誌：`CHANGELOG.md`
+- 教授會談紀錄：`docs/meetings/`（複製 `_template.md`，檔名用日期）
